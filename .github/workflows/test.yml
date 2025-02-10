@@ -11,4 +11,4 @@ jobs:
     steps:
       - name: test
         run: |
-          ps --no-headers -o comm 1
+          ps 1
