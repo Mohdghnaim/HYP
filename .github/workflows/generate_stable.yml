@@ -107,7 +107,7 @@ jobs:
           date > "${{ github.workspace }}/deploy/generation_time.html"
       
       - name: Deploy to Github pages
-        uses: peaceiris/actions-gh-pages@v4
+        uses: https://github.com/peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: "${{ github.workspace }}/deploy"
@@ -121,7 +121,7 @@ jobs:
 
     steps:    
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: https://github.com/actions/checkout@v4
         with:
           ref: gh-pages  
 
@@ -169,7 +169,7 @@ jobs:
           cat "${{ github.workspace }}/generation_report.html" >> "${{ github.workspace }}/index.html"
        
       - name: Deploy to Github pages (with signatures and index)
-        uses: peaceiris/actions-gh-pages@v4
+        uses: https://github.com/peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: "${{ github.workspace }}"
