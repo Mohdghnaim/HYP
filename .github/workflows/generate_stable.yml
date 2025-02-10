@@ -16,8 +16,8 @@ jobs:
 
       - name: Maven Setup
         run: |
-          sudo apt-get update
-          sudo apt install maven
+          sudo apt-get update -y
+          sudo apt install maven -y
 
       - name: Start ClamAV daemon clamd
         uses: https://github.com/toblux/start-clamd-github-action@v0.2.1
@@ -58,7 +58,7 @@ jobs:
 
       - name: DATABASE PREPARATION - ThreatFox
         run: |
-          sudo apt install unzip
+          sudo apt install unzip -y
       
           wget "https://threatfox.abuse.ch/export/csv/sha256/full/" -O "${{ github.workspace }}/various/download.zip"
           unzip "${{ github.workspace }}/various/download.zip" -d "${{ github.workspace }}/various/"
