@@ -7,7 +7,7 @@ on:
 
 jobs:
   generate:
-    runs-on: codeberg-small
+    runs-on: codeberg-small-lazy
     permissions: write-all
     container:
       image: bitnami/minideb:bookworm
@@ -17,7 +17,7 @@ jobs:
       - name: Dependency Setup
         run: |
           apt-get update -y
-          apt install maven unzip git dos2unix nodejs sudo runit-systemd bash -y
+          apt install maven unzip git dos2unix nodejs sudo runit-systemd bash wget rsync tree -y
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
         with:
           db_main: true
           db_daily: true
-      
+
       - name: Organize Directories & Static Sources
         run: |
           mkdir -p "${{ github.workspace }}/raw/"
@@ -53,23 +53,10 @@ jobs:
 
       - name: DATABASE PREPARATION - ESET
         run: |
-          bash
           git clone https://github.com/eset/malware-ioc "${{ github.workspace }}/various/eset-sources/"
-          processHashes() {
-            local name=$(basename $1);
-            if [ -f $1/samples.$2 ]; then
-              dos2unix $1/samples.$2
-              while IFS= read -r line
-              do
-                echo "$line" >> "${{ github.workspace }}/various/eset.$2";
-              done < "$1/samples.$2";
-            fi;
-          }
-          export -f processHashes;
+          
+          bash "${{ github.workspace }}/scripts/eset.sh"
 
-          find "${{ github.workspace }}/various/eset-sources/" -maxdepth 2 -mindepth 1 -type d -exec bash -c 'processHashes "{}" md5 hdb' \;
-          find "${{ github.workspace }}/various/eset-sources/" -maxdepth 2 -mindepth 1 -type d -exec bash -c 'processHashes "{}" sha1 hsb' \;
-          find "${{ github.workspace }}/various/eset-sources/" -maxdepth 2 -mindepth 1 -type d -exec bash -c 'processHashes "{}" sha256 hsb' \;
           cp "${{ github.workspace }}/various/eset.md5" "${{ github.workspace }}/raw"
           cp "${{ github.workspace }}/various/eset.sha1" "${{ github.workspace }}/raw"
           cp "${{ github.workspace }}/various/eset.sha256" "${{ github.workspace }}/raw"
@@ -144,7 +131,7 @@ jobs:
           cat "${{ github.workspace }}/various/generation_report.txt" >> "${{ github.workspace }}/various/generation_report.html"
           echo "</pre>" >> "${{ github.workspace }}/various/generation_report.html"
 
-          echo "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">"${{ github.workspace }}/various/database_generation_ci.txt"
+          echo "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}">"${{ github.workspace }}/various/database_generation_ci.txt"
           
       - name: Debug Info
         run: |
