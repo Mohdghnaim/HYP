@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Start ClamAV daemon clamd
-        uses: https://github.com/asandikci/start-clamd-github-action@v0.2.1
+        uses: https://github.com/asandikci/start-clamd-github-action@7699c08fc9f60e2b4b755c8104d9e65a5bef2362
         with:
           db_main: true
           db_daily: true
