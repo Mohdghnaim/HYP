@@ -7,20 +7,20 @@ on:
 
 jobs:
   generate:
-    runs-on: codeberg-small
+    runs-on: ubuntu-latest
     permissions: write-all
 
     steps:
       - name: Checkout
-        uses: https://github.com/actions/checkout@v4
+        uses: actions/checkout@v4
 
-      - name: Maven Setup
+      - name: Dependency Setup
         run: |
           sudo apt-get update -y
-          sudo apt install maven -y
+          sudo apt install maven unzip git dos2unix -y
 
       - name: Start ClamAV daemon clamd
-        uses: https://github.com/asandikci/start-clamd-github-action@v0.2.1
+        uses: toblux/start-clamd-github-action@v0.2.1
         with:
           db_main: true
           db_daily: true
@@ -48,6 +48,33 @@ jobs:
           mv /tmp/mss/*.hdu "${{ github.workspace }}/raw/"
           mv /tmp/mss/*.hsu "${{ github.workspace }}/raw/"
 
+      - name: DATABASE PREPARATION - ESET
+        run: |
+          git clone https://github.com/eset/malware-ioc "${{ github.workspace }}/various/eset-sources/"
+          processHashes() {
+            local name=$(basename $1);
+            if [ -f $1/samples.$2 ]; then
+              dos2unix $1/samples.$2
+              while IFS= read -r line
+              do
+                echo "$line" >> "${{ github.workspace }}/various/eset.$2";
+              done < "$1/samples.$2";
+            fi;
+          }
+          export -f processHashes;
+
+          find "${{ github.workspace }}/various/eset-sources/" -maxdepth 2 -mindepth 1 -type d -exec bash -c 'processHashes "{}" md5 hdb' \;
+          find "${{ github.workspace }}/various/eset-sources/" -maxdepth 2 -mindepth 1 -type d -exec bash -c 'processHashes "{}" sha1 hsb' \;
+          find "${{ github.workspace }}/various/eset-sources/" -maxdepth 2 -mindepth 1 -type d -exec bash -c 'processHashes "{}" sha256 hsb' \;
+          cp "${{ github.workspace }}/various/eset.md5" "${{ github.workspace }}/raw"
+          cp "${{ github.workspace }}/various/eset.sha1" "${{ github.workspace }}/raw"
+          cp "${{ github.workspace }}/various/eset.sha256" "${{ github.workspace }}/raw"
+
+      - name: DATABASE PREPARATION - Signature-Base
+        run: |
+          wget https://raw.githubusercontent.com/Neo23x0/signature-base/refs/heads/master/iocs/hash-iocs.txt -O "${{ github.workspace }}/raw/signature-base.loki"
+          wget https://raw.githubusercontent.com/Neo23x0/signature-base/refs/heads/master/iocs/otx-hash-iocs.txt -O "${{ github.workspace }}/raw/signature-base-otx.loki"
+
       - name: DATABASE PREPARATION - ThreatView
         run: |
           wget "https://threatview.io/Downloads/MD5-HASH-ALL.txt" -O - | sed 's/MD5 of //' >> "${{ github.workspace }}/various/threatview.md5"
@@ -58,11 +85,15 @@ jobs:
 
       - name: DATABASE PREPARATION - ThreatFox
         run: |
-          sudo apt install unzip -y
-      
-          wget "https://threatfox.abuse.ch/export/csv/sha256/full/" -O "${{ github.workspace }}/various/download.zip"
-          unzip "${{ github.workspace }}/various/download.zip" -d "${{ github.workspace }}/various/"
+          wget "https://threatfox.abuse.ch/export/csv/sha256/full/" -O "${{ github.workspace }}/various/download_threatfox.zip"
+          unzip "${{ github.workspace }}/various/download_threatfox.zip" -d "${{ github.workspace }}/various/"
           tail -n +10 "${{ github.workspace }}/various/full_sha256.csv" | awk '{ print $4 } ' | sed 's/^"//' | sed 's/",$//' > "${{ github.workspace }}/raw/threatfox.sha256"
+
+      - name: DATABASE PREPARATION - MalwareBazaar
+        run: |
+          wget "https://bazaar.abuse.ch/export/txt/sha256/full/" -O "${{ github.workspace }}/various/download_bazaar.zip"
+          unzip "${{ github.workspace }}/various/download_bazaar.zip" -d "${{ github.workspace }}/various/"
+          mv "${{ github.workspace }}/various/full_sha256.txt" "${{ github.workspace }}/raw/malware_bazaar.sha256"
 
       - name: DATABASE PREPARATION - CyberCure
         run: |
@@ -80,6 +111,27 @@ jobs:
           done < "${{ github.workspace }}/various/stalkerware.csv";
           sed -i '1d' "${{ github.workspace }}/raw/stalkerware.hsb";
 
+      - name: DATABASE PREPARATION - Sanesecurity
+        run: |
+          mkdir -p "${{ github.workspace }}/various/sanesecurity-real/"
+          cd "${{ github.workspace }}/various/sanesecurity-real/"
+
+          rsync -av rsync://rsync.sanesecurity.net/sanesecurity .
+
+          for f in *.hsb; do
+            echo "" >> "${{ github.workspace }}/raw/sanesecurity-$f";
+            cat "$f" >> "${{ github.workspace }}/raw/sanesecurity-$f";
+            sort -u -o "${{ github.workspace }}/raw/sanesecurity-$f" "${{ github.workspace }}/raw/sanesecurity-$f";
+          done
+
+          for f in *.hdb; do
+            echo "" >> "${{ github.workspace }}/raw/sanesecurity-$f";
+            cat "$f" >> "${{ github.workspace }}/raw/sanesecurity-$f";
+            sort -u -o "${{ github.workspace }}/raw/sanesecurity-$f" "${{ github.workspace }}/raw/sanesecurity-$f";
+          done
+
+            rm -v ${{ github.workspace }}/raw/sanesecurity-crdfam.clamav.hdb ${{ github.workspace }}/raw/sanesecurity-doppelstern.hdb ${{ github.workspace }}/raw/sanesecurity-malware.expert.hdb
+
       - name: GENERATE HYPATIA SIGNATURE DATABASES 
         run: |
           mvn -q -B --no-transfer-progress clean compile exec:java -Dexec.mainClass="org.maintainteam.hypatiadatabases.App" -Dexec.args="${{ github.workspace }}/raw/" > "${{ github.workspace }}/various/generation_report.txt"
@@ -87,6 +139,8 @@ jobs:
           echo "<pre>" >> "${{ github.workspace }}/various/generation_report.html"
           cat "${{ github.workspace }}/various/generation_report.txt" >> "${{ github.workspace }}/various/generation_report.html"
           echo "</pre>" >> "${{ github.workspace }}/various/generation_report.html"
+
+          echo "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">"${{ github.workspace }}/various/database_generation_ci.txt"
           
       - name: Debug Info
         run: |
@@ -103,77 +157,15 @@ jobs:
           cp "${{ github.workspace }}/raw/hypatia-sha1-bloom.bin" "${{ github.workspace }}/deploy"
           cp "${{ github.workspace }}/raw/hypatia-sha256-bloom.bin" "${{ github.workspace }}/deploy"
           cp "${{ github.workspace }}/various/generation_report.html" "${{ github.workspace }}/deploy"
+          cp "${{ github.workspace }}/various/database_generation_ci.txt" "${{ github.workspace }}/deploy"
+          cp "${{ github.workspace }}/static/template.html" "${{ github.workspace }}/deploy"
 
           date > "${{ github.workspace }}/deploy/generation_time.html"
       
-      - name: Deploy to Github pages
-        uses: https://github.com/peaceiris/actions-gh-pages@v4
+      - name: Deploy to unsigned branch
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: "${{ github.workspace }}/deploy"
           force_orphan: true
-  
-
-  sign:
-    runs-on: codeberg-small
-    permissions: write-all
-    needs: generate
-
-    steps:    
-      - name: Checkout
-        uses: https://github.com/actions/checkout@v4
-        with:
-          ref: gh-pages  
-
-      - name: Import GPG Key
-        run: |
-          mkdir -p "/tmp/sign"
-          cd "/tmp/sign"
-          echo "Created a test gpg key for testing-only. If you find any problem, please report !"
-          
-          # REVIEW: POSSIBLE SECURITY PROBLEM ????
-          echo "${{ secrets.TEST_GPG_SECRET_BASE64 }}" | base64 -d > "/tmp/sign/private.key"
-          gpg --batch --import "/tmp/sign/private.key"
-          rm "/tmp/sign/private.key"
-
-      - name: Generate Public Key & Signed Files
-        run: | 
-          gpg --batch --export -a --armor "${{ secrets.TEST_GPG_ID }}" > "${{ github.workspace }}/gpg.key"
-          # PUBLIC DATABASE SIGNING KEY: C335CDA7A1C0F66B
-          
-          # REVIEW: POSSIBLE SECURITY PROBLEM ????
-          echo "${{ secrets.TEST_GPG_PASS }}" | gpg --pinentry-mode=loopback --batch -u "${{ secrets.TEST_GPG_ID }}" --passphrase-fd 0 --output "${{ github.workspace }}/hypatia-sha1-bloom.bin.sig" --detach-sig "${{ github.workspace }}/hypatia-sha1-bloom.bin"
-          echo "${{ secrets.TEST_GPG_PASS }}" | gpg --pinentry-mode=loopback --batch -u "${{ secrets.TEST_GPG_ID }}" --passphrase-fd 0 --output "${{ github.workspace }}/hypatia-sha256-bloom.bin.sig" --detach-sig "${{ github.workspace }}/hypatia-sha256-bloom.bin"
-          echo "${{ secrets.TEST_GPG_PASS }}" | gpg --pinentry-mode=loopback --batch -u "${{ secrets.TEST_GPG_ID }}" --passphrase-fd 0 --output "${{ github.workspace }}/hypatia-md5-bloom.bin.sig" --detach-sig "${{ github.workspace }}/hypatia-md5-bloom.bin"
-          echo "${{ secrets.TEST_GPG_PASS }}" | gpg --pinentry-mode=loopback --batch -u "${{ secrets.TEST_GPG_ID }}" --passphrase-fd 0 --output "${{ github.workspace }}/hypatia-domains-bloom.bin.sig" --detach-sig "${{ github.workspace }}/hypatia-domains-bloom.bin"
-
-      - name: Create index.html   
-        run: |
-          cd "${{ github.workspace }}"
-          find . -type d -print -exec sh -c 'tree "$0" \
-            -H "." \
-            -L 1 \
-            --noreport \
-            --houtro "" \
-            --dirsfirst \
-            --charset utf-8 \
-            -I "index.html" \
-            -T "Files" \
-            --ignore-case \
-            --timefmt "%d-%b-%Y %H:%M" \
-            -s \
-            -D \
-            -o "$0/index.html"' {} \; 
-          
-          echo "<br><hr><br>" >> index.html
-          cat "${{ github.workspace }}/generation_report.html" >> "${{ github.workspace }}/index.html"
-       
-      - name: Deploy to Github pages (with signatures and index)
-        uses: https://github.com/peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: "${{ github.workspace }}"
-          force_orphan: false
-
-
-
+          publish_branch: unsigned
