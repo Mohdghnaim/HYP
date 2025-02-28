@@ -7,8 +7,10 @@ on:
 
 jobs:
   generate:
-    runs-on: ubuntu-latest
+    runs-on: codeberg-small
     permissions: write-all
+    container:
+      image: bitnami/minideb:bookworm
 
     steps:
       - name: Checkout
