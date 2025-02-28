@@ -13,13 +13,14 @@ jobs:
       image: bitnami/minideb:bookworm
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
 
       - name: Dependency Setup
         run: |
-          sudo apt-get update -y
-          sudo apt install maven unzip git dos2unix -y
+          apt-get update -y
+          apt install maven unzip git dos2unix nodejs sudo -y
+
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Start ClamAV daemon clamd
         uses: https://github.com/toblux/start-clamd-github-action@v0.2.1
