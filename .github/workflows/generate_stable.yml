@@ -10,14 +10,13 @@ jobs:
     runs-on: codeberg-small-lazy
     permissions: write-all
     container:
-      image: bitnami/minideb:bookworm
+      image: codeberg.org/maintainteam/databaseci:latest
 
     steps:
 
       - name: Dependency Setup
         run: |
           apt-get update -y
-          apt install maven unzip git dos2unix nodejs sudo runit-systemd bash wget rsync tree -y
 
       - name: Checkout
         uses: actions/checkout@v4
