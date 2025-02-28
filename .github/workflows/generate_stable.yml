@@ -17,7 +17,7 @@ jobs:
       - name: Dependency Setup
         run: |
           apt-get update -y
-          apt install maven unzip git dos2unix nodejs sudo -y
+          apt install maven unzip git dos2unix nodejs sudo runit-systemd  -y
 
       - name: Checkout
         uses: actions/checkout@v4
