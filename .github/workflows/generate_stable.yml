@@ -17,7 +17,7 @@ jobs:
       - name: Dependency Setup
         run: |
           apt-get update -y
-          apt install maven unzip git dos2unix nodejs sudo runit-systemd  -y
+          apt install maven unzip git dos2unix nodejs sudo runit-systemd bash -y
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,6 +53,7 @@ jobs:
 
       - name: DATABASE PREPARATION - ESET
         run: |
+          bash
           git clone https://github.com/eset/malware-ioc "${{ github.workspace }}/various/eset-sources/"
           processHashes() {
             local name=$(basename $1);
