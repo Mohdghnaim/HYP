@@ -7,7 +7,7 @@ on:
 
 jobs:
   generate:
-    runs-on: codeberg-small-lazy
+    runs-on: codeberg-small
     permissions: write-all
     container:
       image: codeberg.org/maintainteam/databaseci:latest
