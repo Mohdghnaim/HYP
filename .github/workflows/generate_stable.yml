@@ -134,6 +134,13 @@ jobs:
           echo "</pre>" >> "${{ github.workspace }}/various/generation_report.html"
 
           echo "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_number }}">"${{ github.workspace }}/various/database_generation_ci.txt"
+      
+      - name: DATABASE PREPERATION - Avast Covid-19 IOC
+        run: |
+          cd "${{ github.workspace }}/various"
+          git clone https://github.com/avast/covid-19-ioc.git
+          cd "covid-19-ioc/datasets/android"
+          tail -n +2 *.csv | sed 's/,/ , /' | awk '{ print $1 }' | sort -u  >> "${{ github.workspace }}/raw/avast-covid19.sha256"
           
       - name: Debug Info
         run: |
